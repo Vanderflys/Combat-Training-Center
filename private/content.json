@@ -1,0 +1,29 @@
+{
+    "opening_times": {
+        "monday": "9:00 AM - 5:00 PM",
+        "tuesday": "9:00 AM - 5:00 PM",
+        "wednesday": "9:00 AM - 5:00 PM",
+        "thursday": "9:00 AM - 5:00 PM",
+        "friday": "9:00 AM - 5:00 PM",
+        "saturday": "10:00 AM - 4:00 PM",
+        "sunday": "Closed"
+    },
+    "info": {
+        "address": {
+            "administrative": {
+                "street": "1ste Ijzerstraat 5a",
+                "postcode": "3024XM",
+                "city": "Rotterdam"
+            },
+            "local": {
+                "street": "Zeestraat 10-12",
+                "postcode": "2678CM",
+                "city": "Monster"
+            }
+        },
+        "phone": "06 28705552",
+        "KvK": "62463071",
+        "ING": "NL69 INGB 0006 9277 79",
+        "email": "info@combattrainingcenter.nl"
+    }
+}
