@@ -1,14 +1,48 @@
 {
     "opening_times": {
-        "monday": "9:00 AM - 5:00 PM",
-        "tuesday": "9:00 AM - 5:00 PM",
-        "wednesday": "9:00 AM - 5:00 PM",
-        "thursday": "9:00 AM - 5:00 PM",
-        "friday": "9:00 AM - 5:00 PM",
-        "saturday": "10:00 AM - 4:00 PM",
-        "sunday": "Closed"
+        "monday": "9:00 - 15:00",
+        "tuesday": "9:00 - 15:00",
+        "wednesday": "9:00 - 15:00",
+        "thursday": "9:00 - 15:00",
+        "friday": "9:00 - 15:00",
+        "saturday": "10:00 - 16:00",
+        "sunday": "Gesloten"
     },
-    "info": {
+    "about": {
+        "general": {
+            "title": "",
+            "content": "",
+            "footer": ""
+        },
+        "trainer": {
+            "title": "",
+            "content": "",
+            "footer": ""
+        }
+    },
+    "rates": {
+        "content": "",
+        "footer": "",
+
+        "adults": {
+            "title": "Volwassenen",
+            "content": "",
+            "footer": ""
+        },
+
+        "children": {
+            "title": "Kinderen",
+            "content": "",
+            "footer": ""
+        },
+
+        "Women": {
+            "title": "Dames",
+            "content": "",
+            "footer": ""
+        }
+    },
+    "contact": {
         "address": {
             "administrative": {
                 "street": "1ste Ijzerstraat 5a",
