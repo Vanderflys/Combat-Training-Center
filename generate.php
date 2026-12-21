@@ -9,8 +9,8 @@
     $credentials = [
         'admin_accounts' => [
             [
-                'emailHash' => password_hash($email, PASSWORD_DEFAULT),
-                'passwordHash' => password_hash($password, PASSWORD_DEFAULT)
+                'email_hash' => password_hash($email, PASSWORD_DEFAULT),
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT)
             ]
         ]
     ];

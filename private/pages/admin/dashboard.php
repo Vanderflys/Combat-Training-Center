@@ -8,6 +8,15 @@
 <body>
     <h1>Dashboard</h1>
     <p>Welcome, <?php echo htmlspecialchars($_SESSION['email'] ?? 'User'); ?>!</p>
-    <a href="/logout">Logout</a>
+
+    <form method="POST" action="/logout">
+        <input
+            type="hidden"
+            name="csrf"
+            value="<?= htmlspecialchars($_SESSION['csrf']) ?>"
+        >
+        <button type="submit">Logout</button>
+    </form>
+</form>
 </body>
 </html>

@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/../../security/RateLimiter.php';
+
     if(!empty($_SESSION['authenticated'])) {
         header('Location: /dashboard');
         exit;
@@ -9,27 +11,65 @@
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 
     if($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $email = strtolower(trim($_POST['email'] ?? ''));
+        $email = $_POST['email'] ?? '';
         $password = $_POST['password'] ?? '';
         $csrf = $_POST['csrf'] ?? '';
 
+        // CSRF token validation
         if (!is_string($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
             http_response_code(403);
-            exit('invalid request');
+            exit('Invalid request');
         }
 
+        // Rate limiting
+        try {
+            $retryAfter = RateLimiter::check($_SERVER['REMOTE_ADDR']);
+
+            if ($retryAfter > 0) {
+                http_response_code(429);
+                header("Retry-After: $retryAfter");
+
+                exit('Too many login attempts. Please try again later.');
+            }
+
+        } catch (Throwable $exception) {
+            error_log($exception -> getMessage());
+
+            http_response_code(503);
+            exit('Login temporarily unavailable.');
+        }
+
+        // Credentials validation
         if (!is_string($email) || !is_string($password)) {
             $error = 'Invalid input.';
+
         } else {
+            $email = strtolower(trim($email));
+
             $credentials = json_decode(file_get_contents(__DIR__ . '/../../credentials.json'), true, 512, JSON_THROW_ON_ERROR);
             $adminAccounts = $credentials['admin_accounts'] ?? [];
 
+            $authenticated = false;
+
             foreach ($adminAccounts as $account) {
-                if (password_verify($email, $account['emailHash']) && password_verify($password, $account['passwordHash'])) {
-                    $_SESSION['authenticated'] = true;
-                    header('Location: /dashboard');
-                    exit;
+                $validEmail = password_verify($email, $account['email_hash'] ?? '');
+                $validPassword = password_verify($password, $account['password_hash'] ?? '');
+
+                if ($validEmail && $validPassword) {
+                    $authenticated = true;
+                    break;
                 }
+            }
+
+            if ($authenticated) {
+                session_regenerate_id(true);
+
+                $_SESSION['authenticated'] = true;
+                $_SESSION['last_activity'] = time();
+                $_SESSION['csrf'] = bin2hex(random_bytes(32));
+
+                header('Location: /dashboard');
+                exit;
             }
 
             $error = 'Invalid email or password.';
@@ -39,27 +79,29 @@
 
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
-</head>
-<body>
-    <h1>Login</h1>
-    <?php if ($error): ?>
-        <p style="color: red;"><?php echo htmlspecialchars($error); ?></p>
-    <?php endif; ?>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Login</title>
+    </head>
 
-    <form method="POST" action="/login">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+    <body>
+        <h1>Login</h1>
 
-        <label for="email">Email:</label>
-        <input type="email" id="email" name="email" required>
-        <br>
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required>
-        <br>
-        <button type="submit">Login</button>
-    </form>
-</body>
+        <?php if ($error): ?>
+            <p style="color: red;"><?php echo htmlspecialchars($error); ?></p>
+        <?php endif; ?>
+
+        <form method="POST" action="/login">
+            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" required>
+            <br>
+            <label for="password">Password:</label>
+            <input type="password" id="password" name="password" required>
+            <br>
+            <button type="submit">Login</button>
+        </form>
+    </body>
 </html>

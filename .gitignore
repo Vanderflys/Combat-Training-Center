@@ -1,1 +1,5 @@
 /private/credentials.json
+/private/security/attempts.json
+/private/security/attempts.lock
+/private/security/attempts.tmp
+/private/security/secret.key
