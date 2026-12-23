@@ -7,9 +7,24 @@
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
+    header(
+        "Content-Security-Policy: " .
+        "default-src 'self'; " .
+        "script-src 'self'; " .
+        "style-src 'self'; " .
+        "img-src 'self' data:; " .
+        "font-src 'self'; " .
+        "connect-src 'self'; " .
+        "object-src 'none'; " .
+        "base-uri 'self'; " .
+        "frame-ancestors 'none'; " .
+        "form-action 'self';"
+    );
+
     // Session configuration
     session_start([
         'use_strict_mode' => true,
+        'use_only_cookies' => true,
         'cookie_httponly' => true,
         'cookie_secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'cookie_samesite' => 'Lax'
@@ -38,15 +53,21 @@
     }
 
     // Session timeout in seconds (30 minutes)
-    $timeout = 1800;
+    $idleTimeout = 1800;     // 30 minutes
+    $absoluteTimeout = 28800; // 8 hours
 
     if (!empty($_SESSION['authenticated'])) {
-        if (time() - ($_SESSION['last_activity'] ?? 0) > $timeout) {
+        $now = time();
+
+        $idleExpired = $now - ($_SESSION['last_activity'] ?? 0) >= $idleTimeout;
+        $sessionExpired = $now - ($_SESSION['created_at'] ?? 0) >= $absoluteTimeout;
+
+        if ($idleExpired || $sessionExpired) {
             $_SESSION = [];
             session_regenerate_id(true);
 
         } else {
-            $_SESSION['last_activity'] = time();
+            $_SESSION['last_activity'] = $now;
             header('Cache-Control: no-store');
         }
     }

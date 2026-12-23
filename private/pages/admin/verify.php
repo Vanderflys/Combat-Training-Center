@@ -1,54 +1,54 @@
 <?php
-
-require_once __DIR__ . '/../../security/TwoFactor.php';
-
-if (!isset($_SESSION['two_factor'])) {
-    header('Location: /login');
-    exit;
-}
-
-$error = null;
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $code = $_POST['code'] ?? '';
-    $csrf = $_POST['csrf'] ?? '';
-
-    if (
-        !is_string($csrf) ||
-        !isset($_SESSION['csrf']) ||
-        !hash_equals($_SESSION['csrf'], $csrf)
-    ) {
-        http_response_code(403);
-        exit('Invalid request.');
-    }
-
-    try {
-        $verified = is_string($code)
-            && TwoFactor::verify($code);
-    } catch (Throwable $exception) {
-        error_log('TOTP verification unavailable.');
-        http_response_code(503);
-        exit('Verification temporarily unavailable.');
-    }
-
-    if ($verified) {
-        session_regenerate_id(true);
-
-        $_SESSION['authenticated'] = true;
-        $_SESSION['last_activity'] = time();
-        $_SESSION['csrf'] = bin2hex(random_bytes(32));
-
-        header('Location: /dashboard');
-        exit;
-    }
+    require_once __DIR__ . '/../../security/TwoFactor.php';
 
     if (!isset($_SESSION['two_factor'])) {
         header('Location: /login');
         exit;
     }
 
-    $error = 'Invalid authentication or recovery code.';
-}
+    $error = null;
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $code = $_POST['code'] ?? '';
+        $csrf = $_POST['csrf'] ?? '';
+
+        if (
+            !is_string($csrf) ||
+            !isset($_SESSION['csrf']) ||
+            !hash_equals($_SESSION['csrf'], $csrf)
+        ) {
+            http_response_code(403);
+            exit('Invalid request.');
+        }
+
+        try {
+            $verified = is_string($code) && TwoFactor::verify($code);
+
+        } catch (Throwable $exception) {
+            error_log('TOTP verification unavailable.');
+            http_response_code(503);
+            exit('Verification temporarily unavailable.');
+        }
+
+        if ($verified) {
+            session_regenerate_id(true);
+
+            $_SESSION['authenticated'] = true;
+            $_SESSION['created_at'] = time();
+            $_SESSION['last_activity'] = time();
+            $_SESSION['csrf'] = bin2hex(random_bytes(32));
+
+            header('Location: /dashboard');
+            exit;
+        }
+
+        if (!isset($_SESSION['two_factor'])) {
+            header('Location: /login');
+            exit;
+        }
+
+        $error = 'Invalid authentication or recovery code.';
+    }
 ?>
 
 <!DOCTYPE html>
