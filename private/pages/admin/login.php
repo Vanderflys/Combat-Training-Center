@@ -53,14 +53,29 @@
             $adminAccounts = $credentials['admin_accounts'] ?? [];
 
             $authenticatedAccount = null;
+            $matchedId = null;
 
             foreach ($adminAccounts as $account) {
                 $validEmail = password_verify($email, $account['email_hash']);
                 $validPassword = password_verify($password, $account['password_hash']);
 
+                if ($validEmail) {
+                    $matchedId = $account['id'];
+                }
+
                 if ($validEmail && $validPassword) {
                     $authenticatedAccount = $account;
                 }
+            }
+
+            try {
+                if ($matchedId !== null && RateLimiter::passwordBlocked($matchedId, $authenticatedAccount !== null)) {
+                    $authenticatedAccount = null;
+                }
+
+            } catch (Throwable $exception) {
+                http_response_code(503);
+                exit('Login temporarily unavailable.');
             }
 
             if ($authenticatedAccount !== null) {
@@ -87,6 +102,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="/assets/css/general.css">
         <title>Login</title>
     </head>
 
@@ -94,7 +110,7 @@
         <h1>Login</h1>
 
         <?php if ($error): ?>
-            <p style="color: red;"><?php echo htmlspecialchars($error); ?></p>
+            <p class="error"><?php echo htmlspecialchars($error); ?></p>
         <?php endif; ?>
 
         <form method="POST" action="/login">

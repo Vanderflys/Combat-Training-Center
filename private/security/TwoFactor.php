@@ -2,6 +2,7 @@
     use PragmaRX\Google2FA\Google2FA;
 
     require_once __DIR__ . '/Encryption.php';
+    require_once __DIR__ . '/RateLimiter.php';
     require_once __DIR__ . '/RecoveryCodes.php';
     require_once __DIR__ . '/../../vendor/autoload.php';
 
@@ -55,12 +56,12 @@
 
                 $isTotp = preg_match('/^[0-9]{6}$/D', $code);
 
-                if ($isTotp) {
-                    $valid = !empty($account['totp_secret'])
-                        && self::verifyCode($account, $code);
-                } else {
-                    $valid = RecoveryCodes::verify($account['id'], $code);
-                }
+                $valid = RateLimiter::secondFactor(
+                    $account['id'],
+                    static fn(): bool => $isTotp
+                        ? !empty($account['totp_secret']) && self::verifyCode($account, $code)
+                        : RecoveryCodes::verify($account['id'], $code)
+                );
 
                 if ($valid) {
                     $_SESSION['account_id'] = $account['id'];

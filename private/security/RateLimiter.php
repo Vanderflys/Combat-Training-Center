@@ -10,8 +10,48 @@
         private const WINDOW = 300;
         private const MAX_ENTRIES = 1000;
         private const MAX_BYTES = 131072; // 128 KiB
+        private const ACCOUNT_WINDOW = 900; // 15 minutes
 
         public static function check(string $ip): int
+        {
+            return self::update($ip, self::WINDOW);
+        }
+
+        public static function passwordBlocked(string $id, bool $correct): bool
+        {
+            return self::update(
+                'password:' . $id,
+                self::ACCOUNT_WINDOW,
+                !$correct
+            ) > 0;
+        }
+
+        public static function secondFactor(string $id, callable $verify): bool
+        {
+            $key = 'second-factor:' . $id;
+            $expires = null;
+
+            // Reserve an attempt before verification
+            if (self::update($key, self::ACCOUNT_WINDOW, true, $expires) > 0) {
+                return false;
+            }
+
+            if (!$verify()) {
+                return false;
+            }
+
+            // Refund successful attempts
+            self::update($key, self::ACCOUNT_WINDOW, false, $expires);
+
+            return true;
+        }
+
+        private static function update(
+            string $subject,
+            int $window,
+            bool $increment = true,
+            ?int &$expires = null
+        ): int
         {
             $lock = fopen(self::LOCK_FILE, 'c');
 
@@ -31,7 +71,7 @@
                     throw new RuntimeException('Invalid secret key.');
                 }
 
-                $key = hash_hmac('sha256', $ip, $secret);
+                $key = hash_hmac('sha256', $subject, $secret);
                 $attempts = self::load();
 
                 // Remove expired entries
@@ -41,13 +81,33 @@
                     }
                 }
 
-                // Check existing entry
-                if (isset($attempts[$key])) {
-                    if ($attempts[$key]['count'] >= self::MAX_ATTEMPTS) {
-                        return $attempts[$key]['expires'] - $now;
+                // Refund successful verification
+                if ($expires !== null) {
+                    if (($attempts[$key]['expires'] ?? null) === $expires) {
+                        if (--$attempts[$key]['count'] === 0) {
+                            unset($attempts[$key]);
+                        }
+
+                        self::save($attempts);
                     }
 
+                    return 0;
+                }
+
+                // Check whether the limit has been reached
+                if (($attempts[$key]['count'] ?? 0) >= self::MAX_ATTEMPTS) {
+                    return $attempts[$key]['expires'] - $now;
+                }
+
+                // Allow checking without incrementing
+                if (!$increment) {
+                    return 0;
+                }
+
+                // Check existing entry
+                if (isset($attempts[$key])) {
                     $attempts[$key]['count']++;
+
                 } else {
                     // Prevent unlimited storage growth
                     if (count($attempts) >= self::MAX_ENTRIES) {
@@ -56,13 +116,15 @@
 
                     $attempts[$key] = [
                         'count' => 1,
-                        'expires' => $now + self::WINDOW
+                        'expires' => $now + $window
                     ];
                 }
 
                 self::save($attempts);
+                $expires = $attempts[$key]['expires'];
 
                 return 0;
+
             } finally {
                 flock($lock, LOCK_UN);
                 fclose($lock);
