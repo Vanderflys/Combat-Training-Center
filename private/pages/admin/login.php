@@ -1,10 +1,13 @@
 <?php
+    require_once __DIR__ . '/../../security/TwoFactor.php';
     require_once __DIR__ . '/../../security/RateLimiter.php';
 
     if(!empty($_SESSION['authenticated'])) {
         header('Location: /dashboard');
         exit;
     }
+
+    unset($_SESSION['password_reset']);
 
     $error = null;
 
@@ -49,26 +52,28 @@
             $credentials = json_decode(file_get_contents(__DIR__ . '/../../credentials.json'), true, 512, JSON_THROW_ON_ERROR);
             $adminAccounts = $credentials['admin_accounts'] ?? [];
 
-            $authenticated = false;
+            $authenticatedAccount = null;
 
             foreach ($adminAccounts as $account) {
-                $validEmail = password_verify($email, $account['email_hash'] ?? '');
-                $validPassword = password_verify($password, $account['password_hash'] ?? '');
+                $validEmail = password_verify($email, $account['email_hash']);
+                $validPassword = password_verify($password, $account['password_hash']);
 
                 if ($validEmail && $validPassword) {
-                    $authenticated = true;
-                    break;
+                    $authenticatedAccount = $account;
                 }
             }
 
-            if ($authenticated) {
+            if ($authenticatedAccount !== null) {
                 session_regenerate_id(true);
 
-                $_SESSION['authenticated'] = true;
-                $_SESSION['last_activity'] = time();
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
 
-                header('Location: /dashboard');
+                TwoFactor::start(
+                    $authenticatedAccount['id'],
+                    $authenticatedAccount['session_version'] ?? 0
+                );
+
+                header('Location: /verify');
                 exit;
             }
 
@@ -103,5 +108,7 @@
             <br>
             <button type="submit">Login</button>
         </form>
+
+        <a href="/forgot-password">Forgot password?</a>
     </body>
 </html>
